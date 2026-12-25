@@ -63,6 +63,7 @@ jobs:
             git -C proton/wine apply -v "$GITHUB_WORKSPACE/$p"
           done
           grep -n '0x7ffe1000' proton/wine/include/wine/asm.h proton/wine/dlls/ntdll/unix/signal_arm64.c
+          grep -n 'context->Bcr, 0' proton/wine/dlls/ntdll/unix/signal_arm64.c
 
       - name: Restore ccache
         uses: actions/cache/restore@v4
@@ -132,7 +133,7 @@ jobs:
         with:
           tag_name: ${{ env.BUILD_NAME }}-${{ github.run_number }}
           target_commitish: ${{ github.sha }}
-          name: ${{ env.PROTON_REF }} ARM64 + syscall dispatcher fix (build ${{ github.run_number }})
+          name: ${{ env.PROTON_REF }} ARM64 + WoW ntdll fixes (build ${{ github.run_number }})
           prerelease: true
           files: |
             ${{ env.BUILD_NAME }}.tar.xz
@@ -140,8 +141,9 @@ jobs:
           body: |
             Test build. Use at your own risk.
 
-            Valve [Proton `${{ env.PROTON_REF }}`](https://github.com/ValveSoftware/Proton/tree/${{ env.PROTON_REF }}) built for ARM64 Linux (`configure.sh --target-arch=arm64`, Valve's steamrt4 arm64 SDK container), with this patch applied to its wine submodule:
+            Valve [Proton `${{ env.PROTON_REF }}`](https://github.com/ValveSoftware/Proton/tree/${{ env.PROTON_REF }}) built for ARM64 Linux (`configure.sh --target-arch=arm64`, Valve's steamrt4 arm64 SDK container), with these patches applied to its wine submodule:
             - `ntdll: Use a fixed address for the syscall dispatcher pointer on aarch64` (patches/0001-ntdll-fixed-address-syscall-dispatcher-aarch64.patch)
+            - `ntdll: Zero the debug registers in ARM64 exception contexts` (patches/0002-ntdll-zero-debug-registers-in-arm64-exception-contexts.patch)
 
             Built from ${{ github.repository }}@${{ github.sha }}.
 

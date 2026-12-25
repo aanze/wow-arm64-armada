@@ -1,9 +1,8 @@
 # Proton 11.0-3 ARM64 (Steam) + syscall dispatcher fix
 
 Build of **Valve's Proton, tag [`proton-11.0-3`](https://github.com/ValveSoftware/Proton/tree/proton-11.0-3)**,
-for **Linux ARM64 (glibc)**, as a Steam compatibility tool (Armada, etc.), with the
-`patches/0001-ntdll-fixed-address-syscall-dispatcher-aarch64.patch` fix applied to the
-wine submodule.
+for **Linux ARM64 (glibc)**, as a Steam compatibility tool (Armada, etc.), with the two ntdll
+patches of `patches/` applied to the wine submodule (see [The fixes](#the-fixes)).
 
 ## How it is built
 
@@ -13,7 +12,7 @@ The `.github/workflows/build-proton-arm64.yml` workflow follows the "ARM64 Build
 - GitHub ARM64 runner (`ubuntu-24.04-arm`): Valve requires an ARM64 build machine;
 - `configure.sh --target-arch=arm64`, then `make redist`; everything is built inside
   Valve's SDK container (`registry.gitlab.steamos.cloud/proton/steamrt4/sdk/arm64-llvm`);
-- the patch is applied to the `wine` submodule (`ValveSoftware/wine@957ac7c`) before the build;
+- the patches are applied to the `wine` submodule (`ValveSoftware/wine@957ac7c`) before the build;
 - after the build, `scripts/check-thunks.py` checks that **all** syscall thunks of the produced
   aarch64 `ntdll.dll` load the pointer from `0x7ffe1000`, and fails the build otherwise.
 
@@ -83,7 +82,9 @@ the WoW window from the Steam button menu.
 
 Do not play with `PROTON_LOG=1`: the log grows by about 100 MB/s and makes the game lag.
 
-## The fix
+## The fixes
+
+### 1. Syscall dispatcher pointer at a fixed address
 
 The aarch64 syscall thunks loaded the address of `__wine_syscall_dispatcher` through a literal
 pointing to a variable in ntdll's data section. An application that runs the thunks from its own
@@ -93,10 +94,26 @@ variable as 0 and jumps to address 0 (`c0000005`, `pc=0`, `x16=0`). The fix does
 does: the pointer is stored at the fixed address `0x7ffe1000`, right after the
 `KUSER_SHARED_DATA` page.
 
-### Known limitation: 16 KB page kernels
+#### Known limitation: 16 KB page kernels
 
 `0x7ffe1000` is not 16 KB aligned. On a kernel with 16 KB pages, `anon_mmap_fixed()` fails and
 this address falls into the host page of `KUSER_SHARED_DATA`, which is read-only: writing the
 pointer in `signal_init_process()` should crash every process at startup. Analysis based on the
 code (`dlls/ntdll/unix/virtual.c`), not tested on a device.
 Check with `getconf PAGE_SIZE` (it must print `4096`).
+
+### 2. Debug registers zeroed in exception contexts
+
+Symptom: WoW sometimes stops at startup with "Game Initialization Failed", and starts fine on the
+next try with the same setup.
+
+`save_context()` (`dlls/ntdll/unix/signal_arm64.c`) fills the general and FP registers of the
+`CONTEXT` given to exception handlers, but leaves `Bcr`, `Bvr`, `Wcr` and `Wvr` with whatever was on
+the signal stack. According to
+[Droid-Deck/DroidDeck-Proton#2](https://github.com/Droid-Deck/DroidDeck-Proton/issues/2) (arusiasotto)
+and [GameNative/proton-wine#122](https://github.com/GameNative/proton-wine/pull/122) (Dmage22), the
+game's vectored exception handler takes stale bits there for hardware breakpoints. The patch is
+GameNative's commit `80f9361`, adapted to Valve's wine: it zeroes these four arrays.
+
+The cause is the one given by these two authors; it was not re-analysed here. Valve's wine has the
+same gap in both Proton 11.0-2e and 11.0-3.

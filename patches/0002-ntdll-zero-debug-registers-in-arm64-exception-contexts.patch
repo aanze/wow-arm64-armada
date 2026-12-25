@@ -1,0 +1,36 @@
+ntdll: Zero the debug registers in ARM64 exception contexts.
+
+save_context() fills the general and FP registers of the CONTEXT but leaves
+Bcr, Bvr, Wcr and Wvr with whatever was on the signal stack. The native ARM64
+World of Warcraft client reads them in its vectored exception handler, takes
+stale bits for hardware breakpoints and fails at random with "Game
+Initialization Failed".
+
+Origin: GameNative/proton-wine commit 80f9361f6c33e281c567188a8347f0b9628142ba
+(pull request 122, by Dmage22), adapted to ValveSoftware/wine@957ac7c
+(Proton 11.0-3), where save_fpu() has a different signature.
+The gap was found and described by arusiasotto in
+https://github.com/Droid-Deck/DroidDeck-Proton/issues/2
+("WoW Forever ARM64: four ntdll gaps").
+---
+ dlls/ntdll/unix/signal_arm64.c | 7 +++++++
+ 1 file changed, 7 insertions(+)
+
+diff --git a/dlls/ntdll/unix/signal_arm64.c b/dlls/ntdll/unix/signal_arm64.c
+index 8ec1474..aa38db7 100644
+--- a/dlls/ntdll/unix/signal_arm64.c
++++ b/dlls/ntdll/unix/signal_arm64.c
+@@ -322,6 +322,13 @@ static void save_context( CONTEXT *context, const ucontext_t *sigcontext )
+     for (i = 0; i <= 28; i++) context->X[i] = REGn_sig( i, sigcontext );
+     if (save_fpu( context->V, &context->Fpcr, &context->Fpsr, sigcontext ))
+         context->ContextFlags |= CONTEXT_FLOATING_POINT;
++    /* the debug registers are not saved, but must not hold stack garbage: World of Warcraft's
++     * vectored handler reads them and takes stale bits for hardware breakpoints ("Game
++     * Initialization Failed: I"). */
++    memset( context->Bcr, 0, sizeof(context->Bcr) );
++    memset( context->Bvr, 0, sizeof(context->Bvr) );
++    memset( context->Wcr, 0, sizeof(context->Wcr) );
++    memset( context->Wvr, 0, sizeof(context->Wvr) );
+ }
+ 
+ 
