@@ -1,6 +1,6 @@
-# Proton 11.0-2e ARM64 (Steam) + syscall dispatcher fix
+# Proton 11.0-3 ARM64 (Steam) + syscall dispatcher fix
 
-Build of **Valve's Proton, tag [`proton-11.0-2e`](https://github.com/ValveSoftware/Proton/tree/proton-11.0-2e)**,
+Build of **Valve's Proton, tag [`proton-11.0-3`](https://github.com/ValveSoftware/Proton/tree/proton-11.0-3)**,
 for **Linux ARM64 (glibc)**, as a Steam compatibility tool (Armada, etc.), with the
 `patches/0001-ntdll-fixed-address-syscall-dispatcher-aarch64.patch` fix applied to the
 wine submodule.
@@ -13,7 +13,7 @@ The `.github/workflows/build-proton-arm64.yml` workflow follows the "ARM64 Build
 - GitHub ARM64 runner (`ubuntu-24.04-arm`): Valve requires an ARM64 build machine;
 - `configure.sh --target-arch=arm64`, then `make redist`; everything is built inside
   Valve's SDK container (`registry.gitlab.steamos.cloud/proton/steamrt4/sdk/arm64-llvm`);
-- the patch is applied to the `wine` submodule (`ValveSoftware/wine@e60892c`) before the build;
+- the patch is applied to the `wine` submodule (`ValveSoftware/wine@957ac7c`) before the build;
 - after the build, `scripts/check-thunks.py` checks that **all** syscall thunks of the produced
   aarch64 `ntdll.dll` load the pointer from `0x7ffe1000`, and fails the build otherwise.
 
@@ -23,28 +23,34 @@ workflow** ("Re-run jobs") resumes where it stopped.
 
 ## Installation
 
-Each successful build publishes a `proton-11.0-2e-arm64-fix-<n>` pre-release containing
-`proton-11.0-2e-arm64-fix.tar.xz`:
+Each successful build publishes a `proton-11.0-3-arm64-fix-<n>` pre-release containing
+`proton-11.0-3-arm64-fix.tar.xz`:
 
 ```sh
 mkdir -p ~/.steam/root/compatibilitytools.d
-tar -xJf proton-11.0-2e-arm64-fix.tar.xz -C ~/.steam/root/compatibilitytools.d/
+tar -xJf proton-11.0-3-arm64-fix.tar.xz -C ~/.steam/root/compatibilitytools.d/
 ```
 
-Restart Steam, then pick `proton-11.0-2e-arm64-fix` in the game's Properties > Compatibility.
+Restart Steam, then pick `proton-11.0-3-arm64-fix` in the game's Properties > Compatibility.
 Valve's ARM64 `toolmanifest.vdf` requires the Steam tool with appid `4185400`, which Steam
 installs by itself.
 
 ## Additional steps for World of Warcraft (native ARM64 client) on Armada
 
-The Proton build alone is not enough for the native `WowB-ARM64.exe` client. Two additions:
+The Proton build alone is not enough for the native `WowB-ARM64.exe` client. Two additions (the first
+one probably only for builds older than 11.0-3):
 
-1. **Pure ARM64 DXVK / vkd3d-proton.** Proton 11.0 (ARM64) ships these DLLs as ARM64EC, which a
-   pure ARM64 process cannot load (`LoadLibrary(dxgi.dll) Failed (HR:0x000000C1)`).
-   After extracting the tool, replace them with the ones from Proton Experimental (ARM64):
+1. **DXVK / vkd3d-proton loadable by a pure ARM64 process.** Up to Proton 11.0-2e (ARM64), these
+   DLLs were ARM64EC only, which a pure ARM64 process cannot load
+   (`LoadLibrary(dxgi.dll) Failed (HR:0x000000C1)`). Proton 11.0-3 builds them as ARM64X
+   (Proton commits [`784ab1c`](https://github.com/ValveSoftware/Proton/commit/784ab1c) and
+   [`d5b5b76`](https://github.com/ValveSoftware/Proton/commit/d5b5b76)), a format meant to be loaded
+   by both kinds of process, so this step should no longer be needed. **Not confirmed on a device
+   yet.** The build log prints the PE machine of these DLLs ("Report the PE machine…" step).
+   If WoW still fails with the error above, replace them with the ones from Proton Experimental (ARM64):
 
    ```sh
-   scripts/install-dxvk-arm64.sh ~/.local/share/Steam/compatibilitytools.d/proton-11.0-2e-arm64-fix
+   scripts/install-dxvk-arm64.sh ~/.local/share/Steam/compatibilitytools.d/proton-11.0-3-arm64-fix
    ```
 
 2. **A Turnip Vulkan driver newer than Armada's.** Mesa 26.2.x crashes while compiling two
@@ -65,7 +71,7 @@ Battle.net is installed in the same Wine prefix as the game (its own non-Steam s
 `Battle.net Launcher.exe`). To start WoW from Battle.net's **Play** button, so the client receives
 `-launcherlogin` and skips the login screen, the **Battle.net** shortcut needs the same setup as the game shortcut:
 
-- compatibility tool: `proton-11.0-2e-arm64-fix` (with the ARM64 DXVK step above);
+- compatibility tool: `proton-11.0-3-arm64-fix` (and the ARM64 DXVK step above, if it turns out to be needed);
 - the same launch options (`VK_ICD_FILENAMES=… VK_DRIVER_FILES=… /usr/libexec/armada/armada-game-launch %command%`).
 
 Battle.net passes its environment to the game it starts, so this is what makes `Wow-ARM64.exe` load the

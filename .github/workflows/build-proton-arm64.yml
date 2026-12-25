@@ -1,10 +1,10 @@
-# Build Valve's Proton 11.0-2e for ARM64 Linux (glibc, Steam compatibility tool)
+# Build Valve's Proton 11.0-3 for ARM64 Linux (glibc, Steam compatibility tool)
 # with the patches from patches/ applied to its wine submodule.
 #
 # Follows "ARM64 Builds" in Proton's README: an ARM64 build machine and
 # configure.sh --target-arch=arm64; everything else builds inside Valve's
 # steamrt4 arm64 SDK container.
-name: Build Proton 11.0-2e ARM64 (Steam, patched)
+name: Build Proton 11.0-3 ARM64 (Steam, patched)
 
 on:
   push:
@@ -12,8 +12,8 @@ on:
   workflow_dispatch:
 
 env:
-  PROTON_REF: proton-11.0-2e
-  BUILD_NAME: proton-11.0-2e-arm64-fix
+  PROTON_REF: proton-11.0-3
+  BUILD_NAME: proton-11.0-3-arm64-fix
   CCACHE_MAXSIZE: 6G
 
 jobs:
@@ -105,6 +105,20 @@ jobs:
           find build/redist -name ntdll.dll
           python3 fix/scripts/check-thunks.py build/redist/files/lib/wine/aarch64-windows/ntdll.dll
 
+      # Informational. A pure ARM64 game (WoW) can only load DXVK / vkd3d-proton DLLs whose PE
+      # machine is ARM64 (0xaa64: pure ARM64 or ARM64X), not ARM64EC ones (0x8664).
+      - name: Report the PE machine of the DXVK / vkd3d-proton DLLs
+        run: |
+          cd build/redist/files/lib/wine
+          for f in dxvk/aarch64-windows/dxgi.dll dxvk/aarch64-windows/d3d11.dll \
+                   vkd3d-proton/aarch64-windows/d3d12.dll vkd3d-proton/aarch64-windows/d3d12core.dll; do
+            python3 -c 'import struct,sys
+          d = open(sys.argv[1], "rb").read(4096)
+          o = struct.unpack_from("<I", d, 0x3c)[0]
+          m = struct.unpack_from("<H", d, o + 4)[0]
+          print("%-45s 0x%04x %s" % (sys.argv[1], m, {0xaa64: "ARM64 or ARM64X: loadable by a pure ARM64 process", 0x8664: "ARM64EC/x64: NOT loadable by a pure ARM64 process"}.get(m, "?")))' "$f" || true
+          done
+
       - name: Package
         run: |
           mv build/redist "$BUILD_NAME"
@@ -118,7 +132,7 @@ jobs:
         with:
           tag_name: ${{ env.BUILD_NAME }}-${{ github.run_number }}
           target_commitish: ${{ github.sha }}
-          name: Proton 11.0-2e ARM64 + syscall dispatcher fix (build ${{ github.run_number }})
+          name: ${{ env.PROTON_REF }} ARM64 + syscall dispatcher fix (build ${{ github.run_number }})
           prerelease: true
           files: |
             ${{ env.BUILD_NAME }}.tar.xz
