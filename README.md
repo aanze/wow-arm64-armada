@@ -36,20 +36,20 @@ installs by itself.
 
 ## Additional steps for World of Warcraft (native ARM64 client) on Armada
 
-The Proton build alone is not enough for the native `WowB-ARM64.exe` client. Two additions (the first
-one probably only for builds older than 11.0-3):
+The Proton build alone is not enough for the native `WowB-ARM64.exe` client. Two points:
 
-1. **DXVK / vkd3d-proton loadable by a pure ARM64 process.** Up to Proton 11.0-2e (ARM64), these
-   DLLs were ARM64EC only, which a pure ARM64 process cannot load
+1. **DXVK / vkd3d-proton loadable by a pure ARM64 process: nothing to do since 11.0-3.** Up to
+   Proton 11.0-2e (ARM64), these DLLs were ARM64EC only, which a pure ARM64 process cannot load
    (`LoadLibrary(dxgi.dll) Failed (HR:0x000000C1)`). Proton 11.0-3 builds them as ARM64X
    (Proton commits [`784ab1c`](https://github.com/ValveSoftware/Proton/commit/784ab1c) and
-   [`d5b5b76`](https://github.com/ValveSoftware/Proton/commit/d5b5b76)), a format meant to be loaded
-   by both kinds of process, so this step should no longer be needed. **Not confirmed on a device
-   yet.** The build log prints the PE machine of these DLLs ("Report the PE machine…" step).
-   If WoW still fails with the error above, replace them with the ones from Proton Experimental (ARM64):
+   [`d5b5b76`](https://github.com/ValveSoftware/Proton/commit/d5b5b76)), which both kinds of process
+   can load. Confirmed on an Armada device (2026-12-25): WoW starts with the extracted tool as is.
+   The build log prints the PE machine of these DLLs ("Report the PE machine…" step).
+
+   Only for a build older than 11.0-3: replace them with the ones from Proton Experimental (ARM64):
 
    ```sh
-   scripts/install-dxvk-arm64.sh ~/.local/share/Steam/compatibilitytools.d/proton-11.0-3-arm64-fix
+   scripts/install-dxvk-arm64.sh ~/.local/share/Steam/compatibilitytools.d/<tool>
    ```
 
 2. **A Turnip Vulkan driver newer than Armada's.** Mesa 26.2.x crashes while compiling two
@@ -70,7 +70,7 @@ Battle.net is installed in the same Wine prefix as the game (its own non-Steam s
 `Battle.net Launcher.exe`). To start WoW from Battle.net's **Play** button, so the client receives
 `-launcherlogin` and skips the login screen, the **Battle.net** shortcut needs the same setup as the game shortcut:
 
-- compatibility tool: `proton-11.0-3-arm64-fix` (and the ARM64 DXVK step above, if it turns out to be needed);
+- compatibility tool: `proton-11.0-3-arm64-fix`;
 - the same launch options (`VK_ICD_FILENAMES=… VK_DRIVER_FILES=… /usr/libexec/armada/armada-game-launch %command%`).
 
 Battle.net passes its environment to the game it starts, so this is what makes `Wow-ARM64.exe` load the
