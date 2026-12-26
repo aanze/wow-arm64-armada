@@ -2,8 +2,11 @@
 # Replaces, in a Proton ARM64 tool, the ARM64EC DXVK and vkd3d-proton with the pure ARM64
 # versions shipped by Valve's "Proton Experimental (ARM64)".
 #
+# NOT NEEDED since Proton 11.0-3, which builds these DLLs as ARM64X (see README.md). Only for a
+# tool built from Proton 11.0-2e or older.
+#
 # Why: a Windows game built as pure ARM64 (e.g. WowB-ARM64.exe) cannot load an ARM64EC DLL; the
-# game then fails with "LoadLibrary(dxgi.dll) Failed (HR:0x000000C1)". Proton 11.0 (ARM64) only ships
+# game then fails with "LoadLibrary(dxgi.dll) Failed (HR:0x000000C1)". Proton 11.0-2e (ARM64) only ships
 # ARM64EC DXVK/vkd3d, Proton Experimental (ARM64) ships pure ARM64 ones. Proton copies these DLLs into
 # the prefix on every launch, so they must be replaced in the tool, not in the prefix.
 #

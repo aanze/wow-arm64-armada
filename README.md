@@ -1,4 +1,4 @@
-# Proton 11.0-3 ARM64 (Steam) + syscall dispatcher fix
+# Proton 11.0-3 ARM64 (Steam) + ntdll fixes for World of Warcraft
 
 Build of **Valve's Proton, tag [`proton-11.0-3`](https://github.com/ValveSoftware/Proton/tree/proton-11.0-3)**,
 for **Linux ARM64 (glibc)**, as a Steam compatibility tool (Armada, etc.), with the two ntdll
@@ -16,9 +16,10 @@ The `.github/workflows/build-proton-arm64.yml` workflow follows the "ARM64 Build
 - after the build, `scripts/check-thunks.py` checks that **all** syscall thunks of the produced
   aarch64 `ntdll.dll` load the pointer from `0x7ffe1000`, and fails the build otherwise.
 
-A full Proton build on a 4-core runner takes a long time. `make` is stopped at 5 h 20 min to
+A full Proton build on a 4-core runner can take a long time. `make` is stopped at 5 h 20 min to
 stay under GitHub's 6 h job limit; the ccache cache is saved in every case, so **re-running the
-workflow** ("Re-run jobs") resumes where it stopped.
+workflow** ("Re-run jobs") resumes where it stopped. With a restored cache, the two 11.0-3 builds
+of 2026-12-25 took 39 and 23 minutes of `make`.
 
 ## Installation
 
@@ -31,6 +32,10 @@ tar -xJf proton-11.0-3-arm64-fix.tar.xz -C ~/.steam/root/compatibilitytools.d/
 ```
 
 Restart Steam, then pick `proton-11.0-3-arm64-fix` in the game's Properties > Compatibility.
+
+To update to a newer build of the same tool, close the game and Battle.net, delete the old folder
+first (`rm -rf ~/.steam/root/compatibilitytools.d/proton-11.0-3-arm64-fix`), extract the new archive
+and restart Steam. The tool keeps its name, so the shortcuts need no change.
 Valve's ARM64 `toolmanifest.vdf` requires the Steam tool with appid `4185400`, which Steam
 installs by itself.
 
@@ -116,4 +121,6 @@ game's vectored exception handler takes stale bits there for hardware breakpoint
 GameNative's commit `80f9361`, adapted to Valve's wine: it zeroes these four arrays.
 
 The cause is the one given by these two authors; it was not re-analysed here. Valve's wine has the
-same gap in both Proton 11.0-2e and 11.0-3.
+same gap in both Proton 11.0-2e and 11.0-3. The patch is in the builds from
+`proton-11.0-3-arm64-fix-3` on. The failure is random, so whether the patch removes it is not
+confirmed yet: it takes many launches to tell.
